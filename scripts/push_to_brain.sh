@@ -12,7 +12,7 @@ REMOTE_BASE="/root/.openclaw/workspace/opengouzi/incoming"
 LOCAL_BASE="/home/gouzi/projects/invest/data"
 
 # 只同步这两个目录（各自由 LOCAL_BASE/<name>/ → REMOTE_BASE/<name>/）
-DIRS=("const" "etf_data")
+DIRS=("const" "etf_data" "index" "stock_data" "financial")
 
 EXCLUDES=(--exclude '.git' --exclude '__pycache__' --exclude '*.pyc')
 
