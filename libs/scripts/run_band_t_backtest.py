@@ -165,6 +165,15 @@ def _load_prices(symbol: str) -> pd.DataFrame:
     adj = adj.dropna(subset=["date"]).set_index("date").sort_index()
     close_raw = pd.to_numeric(adj["close_raw"], errors="coerce").astype(float)
 
+    # 份额拆分会同时让 close_raw 折半、adj_factor 翻倍（H 连续），若直接算 H − P
+    # 会把整条价格路径当成"分红"（512890 2021-10 拆分后 adj 恒为 2.0，就是这么错的）。
+    # 这里先用 adj_factor 的单日跳增识别拆分，把拆分段之前的原始价乘回去，使 P 连续。
+    adj = pd.to_numeric(adj["adj_factor"], errors="coerce").astype(float)
+    jump = adj / adj.shift(1)
+    split = (jump >= 1.15).reindex(hfq.index).fillna(False)
+    cum_split = jump.where(jump >= 1.15, 1.0).reindex(hfq.index).fillna(1.0).cumprod()
+    close_raw = (close_raw * cum_split).round(6)
+
     # b = H − P（累计现金分红）。除权日之外段内恒定，末尾几天用最后一个已知值外推。
     # round(6) 是为了抹掉两个三位小数相减产生的 2e-16 级浮点残差 ——
     # 否则每个交易日都会diff出一个"假分红"，把事件数从 17 个变成 255 个。
