@@ -54,6 +54,7 @@ SHARED_STOP_RULES: tuple[StopRuleSpec, ...] = ()
 RANKING_FACTOR_CANDIDATES: tuple = ()
 IC_WINDOW: int = 120
 IC_SELECTION_MODE: str = "icir"
+CASH: float = 1_000_000.0             # 起始资金；配置模块可用同名变量覆盖
 _output_base_dir: str = ""
 _title: str = ""
 _basename_tag: str = ""
@@ -208,6 +209,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
         GRID_REBALANCE_INTERVAL, GRID_EXCLUDE_BONDS, GRID_HOLD_OVERLAP, \
         GRID_WEIGHT_ALLOCATOR, GRID_MAX_WORKERS, PERIOD_FREQ, CUSTOM_PERIODS, \
         SHARED_PIPELINE, SHARED_STOP_RULES, RANKING_FACTOR_CANDIDATES, IC_WINDOW, IC_SELECTION_MODE, \
+        CASH, \
         _output_base_dir, _title, _basename_tag, _start_date, _end_date
 
     # ── 加载配置 ──
@@ -230,6 +232,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
     RANKING_FACTOR_CANDIDATES = getattr(cfg, "RANKING_FACTOR_CANDIDATES", ())
     IC_WINDOW               = getattr(cfg, "IC_WINDOW", 120)
     IC_SELECTION_MODE       = getattr(cfg, "IC_SELECTION_MODE", "icir")
+    CASH                    = float(getattr(cfg, "CASH", CASH))
     _output_base_dir        = cfg.OUTPUT_BASE_DIR
     _title                  = cfg.TITLE
     _basename_tag           = getattr(cfg, "BASENAME_TAG", "")
@@ -268,6 +271,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
     print(f"  债券剔除:       {GRID_EXCLUDE_BONDS}")
     print(f"  集群约束:       {GRID_CLUSTER_MAX_PER_GROUP}")
     print(f"  hold_overlap:   {GRID_HOLD_OVERLAP}")
+    print(f"  起始资金:       {CASH:,.0f}")
     print()
 
     output_base = Path(_output_base_dir) / _build_output_basename(tag=_basename_tag)
@@ -694,6 +698,7 @@ def _run_single_combo(args):
         ic_window=IC_WINDOW,
         ic_selection_mode=IC_SELECTION_MODE,
         stop_rules=SHARED_STOP_RULES,
+        cash=float(CASH),
     )
 
     output_dir = _out_root / grid_label

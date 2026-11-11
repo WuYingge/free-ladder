@@ -75,8 +75,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--cash",
         type=float,
-        default=float(default_config.cash),
-        help="Initial capital.",
+        default=1_000_000.0,
+        help="Initial capital (default 1000000).",
     )
     parser.add_argument(
         "--commission",

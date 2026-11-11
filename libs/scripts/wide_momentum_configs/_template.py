@@ -275,6 +275,9 @@ END_DATES:   tuple[str, ...] | None = None
 SYMBOLS: tuple[str, ...] | None = None
 # 示例: ("510050", "510300", "159915")
 
+# 起始资金（只影响金额刻度，不影响收益率指标）。
+CASH: float = 1_000_000
+
 # ── 并发 ──
 MAX_WORKERS: int | None = None       # None = 自动（CPU 核数）
 CROSS_GROUP_PARALLEL: bool = True    # True = 所有组的 grid 变体统一并行

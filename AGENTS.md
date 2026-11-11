@@ -16,11 +16,15 @@ See README.md for project overview.
 This project uses Git. See .gitignore for excluded files.
 
 ## Agent Guidance
-- **Language**: Prefer Simplified Chinese, never Japanese
 - **Priority reading order:** README → pyproject.toml → this file (AGENTS.md) → relevant subsystem files in `libs/` → notebook entry points (only when task is workflow-facing)
 - **Approach:** Start each task by mapping the request to known subsystems before broad searching. Prefer editing within the smallest subsystem boundary that satisfies the request. When uncertain, verify with source files and update assumptions.
 - **Read-only surface:** `data/` is storage for inputs and generated outputs. `data/backtest_results/` is output-only research artifacts — do not use them as source of truth for new business logic.
-- **Never edit:** Files generated or owned by akshare/backtrader; `data/etf_data/*.csv` directly with `pd.read_csv` — always wrap via `EtfData` or `libs/data_manager/**`.
+- **数据访问（硬约束）**：行情、常量、财务数据一律走 `libs/data_manager/**` 的类型化封装或 provider；业务代码、notebook、script、playground 里不直接 `pd.read_csv`、不硬编码 `data/` 路径。
+  - ETF / 股票 / 指数行情：`get_etf_data_by_symbol(s)`、`get_stock_data_by_symbol(s)`、`get_index_data_by_symbol(s)`（及对应 `*_iter`），返回 `EtfData` / `StockDailyData` / `IndexDailyData`。
+  - 扩展字段：`with_basic` / `with_adj_factor` / `with_industry` / `with_financial`（单表另有 `with_income` 等）。
+  - 常量与清单：`ETF_LIST`、`ETF_INDEX_MAP`、`STOCK_LIST`、`INDEX_LIST`、`SW_INDUSTRY`、`ADJ_FACTOR`、`FINANCIAL`。
+  - 路径统一用 `libs/config.py::DataPath`；原始 CSV 只允许在 `libs/data_manager/**` 内部读写。
+- **Never edit:** Files generated or owned by akshare/backtrader; change them by regenerating, not by hand-editing.
 - **Always test with:** `pytest libs/` (run relevant test file for the changed subsystem)
 - **Reuse mindset:** When you write code or logic that could be reused elsewhere, extract and settle it into `libs/` proactively.
 - **Script placement (硬约束):**
@@ -28,6 +32,7 @@ This project uses Git. See .gitignore for excluded files.
   - 可复用的 CLI 入口 → `libs/scripts/`（含 docstring 用法说明）。
   - 一次性临时脚本 → 用完即删，不得提交。如果确需保留以供日后参考，移入 `libs/scripts/`。
   - 已有根目录脚本 `_analyze_factors.py` / `_cleanup_exec.py` / `_ic_filter.py` 为历史遗留，待后续迁移。
+- **AGENTS Self Improvement** If you want to change something in this file(AGENTS.md), no matter how little the change is, ask for allowance from the user.
 
 ## Architecture
 
@@ -50,6 +55,10 @@ A quantitative investment analysis toolkit. `libs/` contains reusable implementa
   - `update_adj_factor.py` — 更新 data/adj_factor 复权因子（`--all-history` 首次回填 / 默认增量）
   - `check_adj_factor.py` — vwap 硬不变量体检 `low <= vwap <= high`（不联网）
   - `run_alpha101_scan.py` — Alpha101 扫描器（101 个公式；`--alpha 001 101` / `--only-plain` / `--universe stock|etf`）
+  - `update_financials.py` — 抓取/落盘财报七表（`--all-history` 首次回填，默认日更最近 2 期）
+  - `check_financials.py` — 财务数据十三项体检（不联网）→ `data/financial/health_report.json`
+  - `crosscheck_financials.py` — 一次性双源公告日对拍（验收用）
+  - `audit_financials.py` — 跨源审计（`shares`/`quotes` 离线全量；`values` 联网分层抽样；`--provenance` 看溯源）
 
 ### Key Modules
 
@@ -66,7 +75,7 @@ A quantitative investment analysis toolkit. `libs/` contains reusable implementa
 ### Data Flow
 
 **Timing Backtest Flow:**
-1. Load ETF CSV via `EtfData` / `data_manager` (never `pd.read_csv` directly).
+1. 按「数据访问（硬约束）」加载 ETF 行情（`get_etf_data_by_symbol`）。
 2. Build normalized OHLCV DataFrame in `libs/backtesting/data.py`.
 3. Compute factor signal via `BaseFactor` subclass (e.g. `NewHigh`, `RsrsFactor`).
 4. Inject signal into Backtrader data feed.
@@ -91,7 +100,7 @@ A quantitative investment analysis toolkit. `libs/` contains reusable implementa
 
 ### Architecture Rules (from `.github/instructions/etf-data-architecture.instructions.md`)
 
-- **ETF data access:** Always use `core.models.etf_daily_data.EtfData` or `libs/data_manager/**` APIs (`get_etf_data_by_symbol`, `get_etf_data_by_symbols`, `etf_data_iter`). Never `pd.read_csv` on `data/etf_data/*.csv` anywhere — libs, notebooks, playgrounds, scripts.
+- **data access:** 见 `Agent Guidance` 的「数据访问（硬约束）」。
 - **Factor development:** Keep single-symbol factors under `libs/factors/`, inherit from `BaseFactor`.
 - **Backtesting:** Keep Backtrader orchestration in `libs/backtesting/`. Reusable data abstractions in `libs/core/models/`. One-off execution entry points in `libs/scripts/`; move reusable logic back into `libs/`.
 - **Constants:** For `data/const/` datasets, prefer provider/wrapper classes in `libs/data_manager/providers/` over hard-coded file paths when a provider already exists.
@@ -105,9 +114,9 @@ A quantitative investment analysis toolkit. `libs/` contains reusable implementa
 - `timing_batch` requires picklable strategy and data feed classes for multiprocessing.
 - Provider singletons depend on env path configuration from `libs/config.py`.
 
-## High Value Symbols
+## 关键函数与类
 
-Key functions, classes, and entry points to be aware of:
+Key functions and classes to be aware of:
 
 - `run_single_factor_single_target_backtest` — single-symbol single-factor backtest runner
 - `run_timing_backtest_batch` — batch timing backtest orchestrator
@@ -115,25 +124,6 @@ Key functions, classes, and entry points to be aware of:
 - `update_etf_data` / `batch_acquire_etf_data` — ETF data persistence / bulk fetch
 - `NewHigh` — new-high breakout factor (inherits `BaseFactor`)
 - `Portfolio` — position-level portfolio analytics
-- **CLI Entry Points (按需执行的脚本):**
-  - `libs/scripts/run_wide_momentum_baseline.py --min-momentum-value 0` — 宽动量基线回测
-  - `libs/scripts/run_trend_r2_scan.py` — 趋势 R² 扫描
-  - `libs/scripts/discover_three_asset_extensions.py` — 三资产低相关组合搜索
-  - `libs/scripts/export_rsrs_local_etfs.py` — 导出 RSRS 因子到本地
-  - `libs/scripts/update_financials.py` — 抓取/落盘财报七表（`--all-history` 首次回填，默认日更最近 2 期）
-  - `libs/scripts/check_financials.py` — 财务数据十三项体检（不联网）→ `data/financial/health_report.json`
-  - `libs/scripts/crosscheck_financials.py` — 一次性双源公告日对拍（验收用）
-  - `libs/scripts/audit_financials.py` — 跨源审计（`shares`/`quotes` 离线全量；`values` 联网分层抽样；`--provenance` 看溯源）
-  - `libs/scripts/update_adj_factor.py` — 抓取/落盘复权因子（`--universe stock|etf`，`--all-history` 首次回填，默认增量）
-  - `libs/scripts/check_adj_factor.py` — vwap 边界体检（不联网）→ `data/adj_factor/health_report.json`
-  - `libs/scripts/run_alpha101_scan.py` — Alpha101 扫描器：101 个公式跑 Layer1/2/3 分析并出报告
-    （`--only-plain` 只跑无 vwap/行业/cap 依赖的 52 个；面板全池只加载一次供所有 alpha 复用）
-
-## Open Questions
-
-- Canonical process for generating provider backing files is not fully documented.
-- Proxy fallback behavior without proxy credentials is unclear.
-- Notebook-driven workflows are primary; CLI standardization is minimal.
 
 ## Cache Stability
 
