@@ -40,13 +40,31 @@
 | 多起点 | `START_DATES` 连续 5–10 个起点（如 2020-01-01…2020-01-08） | 报指标分布（中位数/最差/最好），不只报单个起点 |
 | 成本敏感 | `commission ×0.5 / ×1 / ×2` 各跑一次 | 并列报不同成本下的指标 |
 
-## 4. 分段与回撤细节
+## 4. 持仓时间与收益贡献（必须交付）
+
+由 `scripts/deliver_artifacts.py` 从产物生成，口径固定：
+
+| 项 | 文件 | 定义 |
+|---|---|---|
+| 回测曲线图 | `equity_curve.png` | 累计收益曲线；有 `benchmark_equity` 列时叠加基准。缺失时必须补画 |
+| 持仓时间表 | `holdings.csv` | 每个标的的 `first_hold_date` / `last_hold_date` / `holding_days`（持有交易日数）/ `avg_weight` / `max_weight` |
+| 收益贡献表 | `attribution.csv` | 每个标的 `contribution_pct` = Σ w_{t-1} × r_t；`share_pct` = 该贡献 / Σ|贡献| |
+| 持仓/贡献图 | `holdings_attribution.png` | 左：持有天数条形图；右：收益贡献条形图 |
+
+权重来源优先级：`weights.csv`（逐日权重）→ `rebalance_log.csv` 的 `executed_weights_open`（逐期权重，持有到下一执行日前一天）→ `trades.csv` 反推 → `run_metadata.json` 等权（买入持有基准）。
+
+口径说明：
+- 收益贡献为**算术贡献合计**，不含成本分摊与现金仓位，和复利后的累计收益不完全相等；
+- 它用于横向比较标的强弱，不等于逐笔交易盈亏；
+- 持有天数按回测交易日计，不是自然日。
+
+## 5. 分段与回撤细节
 
 - 分年/分段列出：各年收益、最差年份、最长回撤周期所在区间。
 - `annual_returns.csv` 与 `equity_curve.png` 一并交付，附回撤峰谷日期。
 - `rebalance_log.csv` 列出每期换手与持仓集中度。
 
-## 5. 每次必查清单
+## 6. 每次必查清单
 
 - [ ] 实际生效区间与数据截至日（不是请求值）
 - [ ] 标的池构成与数量；退市/停牌/新股处理
@@ -55,8 +73,10 @@
 - [ ] 成本与换手；成本翻倍后是否仍成立
 - [ ] 基线是否同区间、同成本、同池子
 - [ ] 五个主指标是否齐全，最长回撤周期是否报告
+- [ ] `equity_curve.png` 是否存在（没有就用 `deliver_artifacts.py` 补画）
+- [ ] `holdings.csv` / `attribution.csv` / `holdings_attribution.png` 是否已生成
 - [ ] grid 总变体数与多重检验风险是否说明
 
-## 6. 与“因子研究”的边界
+## 7. 与“因子研究”的边界
 
 IC/ICIR/分层多空属于因子研究，不在本 skill 范围。用户明确要先看因子时，可跑 `run_factor_analysis.py`，但那只是前置参考，最终交付组合回测的五个主指标和基线对照。

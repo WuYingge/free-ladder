@@ -47,8 +47,8 @@ disable-model-invocation: true
 **完成判据**：用户不需要再改任何东西就能执行；摘要与回测描述一致。
 
 ### 6. 取数与交付（用户执行完之后）
-用户把输出目录给回来后，从产物里取五个主指标、对照、换手、成本、分段（口径见 [references/evaluation.md](references/evaluation.md)），按「交付单」输出。
-**完成判据**：每个数字都有产物文件路径；没有未运行却给出的数值；不做优劣判断。
+用户把输出目录给回来后，先跑 `deliver_artifacts.py` 补齐交付物（净值曲线图、持仓时间表、收益贡献表），再从产物里取五个主指标、对照、换手、成本、分段（口径见 [references/evaluation.md](references/evaluation.md)），按「交付单」输出。
+**完成判据**：每个数字都有产物文件路径；净值曲线图、持仓时间表、收益贡献表/图都已生成；没有未运行却给出的数值；不做优劣判断。
 
 ## 路径分诊
 
@@ -57,6 +57,7 @@ disable-model-invocation: true
 | “选前 N 只轮动”“按动量调仓”“加过滤”（ETF） | ETF 组合回测 | `libs/scripts/run_wide_momentum_custom.py --config <配置模块>` |
 | 同上，标的为 A 股 | 股票组合回测 | `libs/scripts/run_stock_momentum_custom.py --config <配置模块>` |
 | “自定义信号 / 目标权重 / 任意仓位函数” | 通用权重回测 | `notebooks/portfolio_backtest.ipynb`、`run_portfolio_backtest_batch` |
+| “均线/ATR 带择时 + 空仓停泊国债”（多资产，空仓资金停泊债券） | MA/ATR 带 + 债券停泊回测 | `libs/scripts/run_ma_bond_switch_backtest.py --config <配置模块>` |
 | “因子相关性 / 低相关组合 / 怎么配” | 组合诊断 | `run_cross_correlation.py`、`libs/factors/portfolio/` |
 | “和等权买入持有比” | 等权买入持有基线 | `libs/scripts/run_equal_weight_buyhold_baseline.py` |
 
@@ -101,9 +102,12 @@ disable-model-invocation: true
 
 1. **怎么跑**：命令、配置模块、输出目录。
 2. **指标表**：基线 vs 策略，五个主指标 + 换手/成本，同区间同成本；每个数字标注来源文件。
-3. **口径**：实际生效区间、数据截至日、标的池规模、复权、成本、基准。
-4. **已知偏差与数据缺口**：涨跌停/ST/流动性/退市、结果文件里的 `load_errors`。
-5. **数据截至日**：所有表述到此为止。
+3. **回测曲线图**（必须）：`equity_curve.png`；没有就由 `deliver_artifacts.py` 从 CSV 生成，不能省。
+4. **持仓时间表**（必须）：每个标的的首次/末次持有日、持有交易日数、平均/最大权重（`holdings.csv`）。
+5. **收益贡献表**（必须）：每个标的的收益贡献（%）与贡献占比（`attribution.csv`），可附 `holdings_attribution.png`。
+6. **口径**：实际生效区间、数据截至日、标的池规模、复权、成本、基准。
+7. **已知偏差与数据缺口**：涨跌停/ST/流动性/退市、结果文件里的 `load_errors`。
+8. **数据截至日**：所有表述到此为止。
 
 
 ## 常见坑
@@ -115,7 +119,8 @@ disable-model-invocation: true
 - **模板过时**：`_template.py` 里 `RankFilter(bottom=..., allow_after=...)` 是旧签名，现行是 `exclude_below_pct` / `exclude_above_pct`。
 - **数据截止**：交付里标注 `recent_complete_date`，之后信号不解读。
 - **输出目录**：`OUTPUT_BASE_DIR` 固定写 `data/backtest_results`，模板里那条 Windows 路径是占位。
-- **沙箱里没有多进程**：agent 的 bash 沙箱禁 `/dev/shm` 信号量，`ProcessPoolExecutor` 起不来；所以正式回测必须由用户在自己终端执行。agent 只跑 `preflight.py` 和跑完后的 `compare_runs.py`（都不需要多进程）。
+- **沙箱里没有多进程**：agent 的 bash 沙箱禁 `/dev/shm` 信号量，`ProcessPoolExecutor` 起不来；所以正式回测必须由用户在自己终端执行。agent 只跑 `preflight.py` 和跑完后的 `deliver_artifacts.py` / `compare_runs.py`（都不需要多进程）。
+- **图不能缺**：有的 runner 只写 `equity_curve.csv` 不写 PNG；交付前必须先跑 `deliver_artifacts.py`，不能只给 CSV。
 
 ## 脚本
 
@@ -126,6 +131,7 @@ disable-model-invocation: true
 | `scripts/preflight.py` | 用户（可选） | 校验配置可导入、池子规模、数据截止日、总变体数 |
 | `scripts/smoke.py` | 用户 | 小池子 + 短区间冒烟；命令一起写进出包清单 |
 | `scripts/compare_runs.py` | agent（用户跑完、给出目录后） | 跨 run 对照表，含最长回撤周期 |
+| `scripts/deliver_artifacts.py` | agent（用户跑完、给出目录后） | 补齐净值曲线图、持仓时间表、收益贡献表/图 |
 
 ```bash
 # 用户执行预检（可选）
@@ -134,7 +140,10 @@ disable-model-invocation: true
 # 用户执行冒烟（可选，输出到 data/backtest_results/_smoke/）
 .venv/bin/python .dsh/skills/cross-section-backtest/scripts/smoke.py --config <模块> [--symbols 510300,510500 --days 250 --groups 1]
 
-# 用户跑完后，agent 出对照表
+# 用户跑完后，agent 补齐交付物（净值图 / 持仓时间 / 收益贡献）
+.venv/bin/python .dsh/skills/cross-section-backtest/scripts/deliver_artifacts.py --run-dir <运行目录> [--kind etf|stock]
+
+# 然后出对照表
 .venv/bin/python .dsh/skills/cross-section-backtest/scripts/compare_runs.py <运行目录>... [--sort sharpe --out out.csv]
 ```
 
@@ -144,5 +153,5 @@ disable-model-invocation: true
 - [references/entrypoints.md](references/entrypoints.md)：脚本、配置、输出与已知缺口
 - [references/params.md](references/params.md)：参数取值库（选项，不是默认值）
 - [references/methods-and-terms.md](references/methods-and-terms.md)：回测方式、术语、指标口径
-- [references/evaluation.md](references/evaluation.md)：指标口径、回撤周期定义、对照与核对清单
+- [references/evaluation.md](references/evaluation.md)：指标口径、回撤周期定义、持仓/贡献口径、对照与核对清单
 - 仓库通用约定（数据访问、脚本位置、测试）：根目录 `AGENTS.md`

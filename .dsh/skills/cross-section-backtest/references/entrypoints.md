@@ -26,6 +26,19 @@
 
 命令行 `--start-dates/--end-dates`（逗号分隔）可覆盖配置里的单区间，做多区间对照。
 
+## MA/ATR 带 + 债券停泊回测
+
+- 入口：`libs/scripts/run_ma_bond_switch_backtest.py --config libs.scripts.ma_bond_switch_configs.<cfg>`。
+- 配置：`libs/scripts/ma_bond_switch_configs/`（如 `ma200_atr14_bond_8assets.py`）；期初等额买入 N 只风险 ETF，
+  某标的收盘价跌破 `MA(window) − ATR_WINDOW·ATR` 则次日卖出并停泊在防守 ETF；站上
+  `MA(window) + ATR_WINDOW·ATR` 则次日按「防守 ETF 市值 / 空仓个数」买回；月度再平衡
+  可设 `REBALANCE_MODE=slot_equal|active_only`、`REBALANCE_DAY=first|last|none`；
+  `ATR_WINDOW=None` 退化为纯均线阈值（旧口径）。`ATR_SMOOTHING=wilder|sma`。
+- 引擎：`libs/backtesting/ma_bond_switch.py`（单进程事件驱动，不依赖多进程）。
+- 输出：`<tag>_<timestamp>/ma200_bond_switch/top_<N>/`（summary.json / equity_curve.csv / trades.csv /
+  state_history.csv / weights.csv / rebalance_log.csv）+ `buyhold_risk<N>/top_<M>/` 等权买入持有基准；
+  根目录 `run_metadata.json`、`summary.csv`。跑完后照常跑 `deliver_artifacts.py` / `compare_runs.py`。
+
 ## 通用权重回测
 
 - Notebook：`notebooks/portfolio_backtest.ipynb`（候选池 / 信号函数 / 结果保存）。
@@ -48,6 +61,13 @@
 
 `rebalance_log.csv` 含每期候选、过滤器命中、目标权重与实际执行权重——排查“为什么没买某只”先看它。
 `equity_curve.csv` 用来算最长回撤周期（`summary.json` 只有最大回撤的峰谷日期，没有持续时间）。
+
+交付前由 `scripts/deliver_artifacts.py` 补齐（写到变体目录）：
+
+- `equity_curve.png`：净值曲线图，**必须交付**；
+- `holdings.csv`：各标的持有区间与持有交易日数；
+- `attribution.csv`：各标的收益贡献与占比；
+- `holdings_attribution.png`：持有天数 + 收益贡献条形图。
 
 ## 已知缺口
 
