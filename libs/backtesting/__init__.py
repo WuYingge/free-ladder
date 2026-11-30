@@ -46,6 +46,11 @@ from .index_rotation import (
     select_keyword_representatives,
 )
 from .performance import compute_periodic_metrics
+from .ma_bond_switch import (
+    MABondSwitchConfig,
+    MABondSwitchResult,
+    simulate_ma_bond_switch,
+)
 from .preprocessing import (
     FactorCalcResult,
     LoadFilterResult,
@@ -117,6 +122,9 @@ __all__ = [
     "parallel_calc_factors_for_map",
     "ensure_output_compatibility",
     "compute_periodic_metrics",
+    "MABondSwitchConfig",
+    "MABondSwitchResult",
+    "simulate_ma_bond_switch",
     "ComparisonMetricSpec",
     "TIMING_SINGLE_FACTOR_DEFAULT_METRICS",
     "DEFAULT_METRICS",

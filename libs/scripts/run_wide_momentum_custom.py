@@ -55,6 +55,7 @@ RANKING_FACTOR_CANDIDATES: tuple = ()
 IC_WINDOW: int = 120
 IC_SELECTION_MODE: str = "icir"
 CASH: float = 1_000_000.0             # 起始资金；配置模块可用同名变量覆盖
+MIN_LISTING_DAYS: int = 1200          # 上市天数代理；配置模块可用同名变量覆盖
 _output_base_dir: str = ""
 _title: str = ""
 _basename_tag: str = ""
@@ -155,6 +156,7 @@ def _make_prepare_key(
     ic_selection_mode: str,
     start_date: str,
     end_date: str,
+    min_listing_days: int,
 ) -> str:
     """为 prepare 阶段生成去重 key，相同 key 的组可共享 universe。
 
@@ -169,6 +171,7 @@ def _make_prepare_key(
         f"icsm:{ic_selection_mode}",
         f"sd:{start_date}",
         f"ed:{end_date}",
+        f"mld:{min_listing_days}",
     ]
     return hashlib.md5("|".join(parts).encode()).hexdigest()[:16]
 
@@ -209,7 +212,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
         GRID_REBALANCE_INTERVAL, GRID_EXCLUDE_BONDS, GRID_HOLD_OVERLAP, \
         GRID_WEIGHT_ALLOCATOR, GRID_MAX_WORKERS, PERIOD_FREQ, CUSTOM_PERIODS, \
         SHARED_PIPELINE, SHARED_STOP_RULES, RANKING_FACTOR_CANDIDATES, IC_WINDOW, IC_SELECTION_MODE, \
-        CASH, \
+        CASH, MIN_LISTING_DAYS, \
         _output_base_dir, _title, _basename_tag, _start_date, _end_date
 
     # ── 加载配置 ──
@@ -233,6 +236,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
     IC_WINDOW               = getattr(cfg, "IC_WINDOW", 120)
     IC_SELECTION_MODE       = getattr(cfg, "IC_SELECTION_MODE", "icir")
     CASH                    = float(getattr(cfg, "CASH", CASH))
+    MIN_LISTING_DAYS        = int(getattr(cfg, "MIN_LISTING_DAYS", MIN_LISTING_DAYS))
     _output_base_dir        = cfg.OUTPUT_BASE_DIR
     _title                  = cfg.TITLE
     _basename_tag           = getattr(cfg, "BASENAME_TAG", "")
@@ -336,6 +340,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
                     ic_selection_mode=IC_SELECTION_MODE,
                     start_date=_start_date,
                     end_date=_end_date,
+                    min_listing_days=MIN_LISTING_DAYS,
                 )
 
                 if prepare_key in _prepare_cache:
@@ -351,6 +356,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
                         cross_sectional_filters=cross_sectional_filters,
                         start_date=_start_date,
                         end_date=_end_date,
+                        min_listing_days=MIN_LISTING_DAYS,
                         ranking_factor_candidates=RANKING_FACTOR_CANDIDATES,
                         ic_window=IC_WINDOW,
                         ic_selection_mode=IC_SELECTION_MODE,
@@ -495,6 +501,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
                     ic_selection_mode=IC_SELECTION_MODE,
                     start_date=_start_date,
                     end_date=_end_date,
+                    min_listing_days=MIN_LISTING_DAYS,
                 )
 
                 if prepare_key in _serial_prepare_cache:
@@ -510,6 +517,7 @@ def main(config_module: str, cli_start_dates: list[str] | None = None, cli_end_d
                         cross_sectional_filters=cross_sectional_filters,
                         start_date=_start_date,
                         end_date=_end_date,
+                        min_listing_days=MIN_LISTING_DAYS,
                         ranking_factor_candidates=RANKING_FACTOR_CANDIDATES,
                         ic_window=IC_WINDOW,
                         ic_selection_mode=IC_SELECTION_MODE,
@@ -699,6 +707,7 @@ def _run_single_combo(args):
         ic_selection_mode=IC_SELECTION_MODE,
         stop_rules=SHARED_STOP_RULES,
         cash=float(CASH),
+        min_listing_days=int(MIN_LISTING_DAYS),
     )
 
     output_dir = _out_root / grid_label
