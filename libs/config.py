@@ -27,4 +27,5 @@ class DataPath:
     STOCK_SW_INDUSTRY_STANDARD_2014_CSV: str = os.getenv("STOCK_SW_INDUSTRY_STANDARD_2014_CSV") or os.path.join(DATA_DIR, "const", "sw_industry_standard_2014.csv")
     ETF_INDEX_MAP_CSV: str = os.getenv("ETF_INDEX_MAP_CSV") or os.path.join(DATA_DIR, "const", "etf_index_map.csv")
     ETF_POOL_SEMANTIC_CSV: str = os.getenv("ETF_POOL_SEMANTIC_CSV") or os.path.join(DATA_DIR, "const", "etf_pool_semantic_20260808.csv")
+    INDEX_ETF_MAP_CSV: str = os.getenv("INDEX_ETF_MAP_CSV") or os.path.join(DATA_DIR, "const", "index_etf_map.csv")
     ADJ_FACTOR_PATH: str = os.getenv("ADJ_FACTOR_PATH") or os.path.join(DATA_DIR, "adj_factor")

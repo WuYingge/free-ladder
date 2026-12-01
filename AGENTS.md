@@ -22,7 +22,7 @@ This project uses Git. See .gitignore for excluded files.
 - **数据访问（硬约束）**：行情、常量、财务数据一律走 `libs/data_manager/**` 的类型化封装或 provider；业务代码、notebook、script、playground 里不直接 `pd.read_csv`、不硬编码 `data/` 路径。
   - ETF / 股票 / 指数行情：`get_etf_data_by_symbol(s)`、`get_stock_data_by_symbol(s)`、`get_index_data_by_symbol(s)`（及对应 `*_iter`），返回 `EtfData` / `StockDailyData` / `IndexDailyData`。
   - 扩展字段：`with_basic` / `with_adj_factor` / `with_industry` / `with_financial`（单表另有 `with_income` 等）。
-  - 常量与清单：`ETF_LIST`、`ETF_INDEX_MAP`、`STOCK_LIST`、`INDEX_LIST`、`SW_INDUSTRY`、`ADJ_FACTOR`、`FINANCIAL`。
+  - 常量与清单：`ETF_LIST`、`ETF_INDEX_MAP`、`INDEX_ETF_MAP`、`STOCK_LIST`、`INDEX_LIST`、`SW_INDUSTRY`、`ADJ_FACTOR`、`FINANCIAL`。
   - 路径统一用 `libs/config.py::DataPath`；原始 CSV 只允许在 `libs/data_manager/**` 内部读写。
 - **Never edit:** Files generated or owned by akshare/backtrader; change them by regenerating, not by hand-editing.
 - **Always test with:** `pytest libs/` (run relevant test file for the changed subsystem)

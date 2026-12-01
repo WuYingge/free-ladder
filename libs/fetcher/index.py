@@ -104,8 +104,10 @@ def _fetch_index_zh_a_hist_raw(
             "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
             "klt": period_dict[period],
             "fqt": "0",
-            "beg": "0",
-            "end": "20500000",
+            # 只请求目标窗口: 上层按 365 天分片回填历史, 若这里固定取全历史
+            # 则每个分片都会重复拉回完整 kline (O(分片数 x 全历史) 的浪费)。
+            "beg": start_date,
+            "end": end_date,
         }
         response = request_get_via_proxy(url, timeout=15, params=params)
         candidate_json = response.json()
